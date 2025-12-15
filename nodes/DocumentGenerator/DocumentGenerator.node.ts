@@ -68,7 +68,7 @@ export class DocumentGenerator implements INodeType {
         type: 'boolean',
         default: true, // Initial state of the toggle
         description:
-          'Whether to render all input items using a template String or a template URL',
+          'Whether to render input items using a template string or a template URL',
         displayOptions: {
           // the resources and operations to display this element with
           show: {
@@ -231,14 +231,6 @@ module.exports = {
     //const binary = false; //this.getNodeParameter('binary', 0) as boolean;
     //const fileType = ''; //this.getNodeParameter('fileType', 0) as string;
 
-    let template = '';
-    if (useTemplateString) {
-      template = this.getNodeParameter('template', 0) as string;
-    } else {
-      const templateURL = this.getNodeParameter('templateURL', 0) as string;
-      template = await this.helpers.request(templateURL);
-    }
-
     // Initialize default helpers
     helpers({ handlebars }, {});
 
@@ -305,14 +297,26 @@ module.exports = {
       }
     }
 
-    const templateHelper = handlebars.compile(template);
-
     let key = 'text';
     if (customOutputKey) {
       key = this.getNodeParameter('outputKey', 0) as string;
     }
     
+    let createTemplateHelper = async (i = 0) => {
+      let template = '';
+      if (useTemplateString) {
+        template = this.getNodeParameter('template', i) as string;
+      } else {
+        const templateURL = this.getNodeParameter('templateURL', i) as string;
+        template = await this.helpers.request(templateURL);
+      }
+
+      const templateHelper = handlebars.compile(template);
+      return templateHelper;
+    };
+
     if (oneTemplate) {
+      const templateHelper = await createTemplateHelper();
       const cleanedItems = items.map((item) => {
         return item.json;
       });
@@ -326,6 +330,7 @@ module.exports = {
           const newItemJson: IDataObject = {};
           // Get email input
           // Get additional fields input
+          const templateHelper = await createTemplateHelper(i);
           const rendered = templateHelper(item.json);
           newItemJson[key] = rendered;
           returnData.push({
